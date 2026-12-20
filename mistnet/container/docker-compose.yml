@@ -1,0 +1,34 @@
+# mistnet decoy server, containerised.
+#
+# Host-safe: the only host-visible change is the published port, which Docker
+# adds and removes with the container. The host's own firewall, DHCP and
+# routing are never touched.
+#
+# Manual start/stop only - it NEVER auto-starts (restart: "no"), so it does not
+# come up on boot or when the Docker daemon restarts. It runs only when you
+# start it, and the image stays installed between runs.
+#
+#   cd mistnet/container
+#   docker compose up --build -d     # first time: build image + create & start
+#   docker compose stop              # turn OFF  (container kept, image kept)
+#   docker compose start             # turn ON   (no rebuild)
+#   docker compose down              # remove the container (image stays)
+#   docker compose down --rmi local  # also remove the image (full uninstall)
+#
+# Edit the published port and ../config.toml [server].public_base to match the
+# address the camera should reach this host on.
+
+services:
+  decoy:
+    build:
+      context: ..
+      dockerfile: container/Dockerfile
+    image: mistnet-decoy
+    container_name: mistnet-decoy
+    restart: "no"
+    ports:
+      - "8080:8080"            # host:container - change the host side to taste
+    volumes:
+      - ../config.toml:/app/config.toml:ro
+      - ../firmware:/app/firmware:ro
+      - ../logs:/app/logs

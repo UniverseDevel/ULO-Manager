@@ -1,0 +1,47 @@
+# mistnet — keep every operator's own details and secrets out of version control.
+# Only the committed example config and the tooling itself should ever be tracked.
+
+# Real configuration (copy config.example.toml -> config.toml and fill in your own values)
+config.toml
+config.yaml
+config.yml
+config.json
+config.local.*
+*.local.toml
+*.local.yaml
+*.local.yml
+
+# Credentials and keys — never commit
+*.env
+.env
+.env.*
+*.key
+*.pem
+*.jks
+*.keystore
+*.p12
+secrets/
+
+# Firmware / APK payloads you serve to your own camera (not ours to redistribute)
+firmware/
+!firmware/.gitkeep
+*.bin
+*.apk
+*.idsig
+
+# Run-time artifacts
+logs/
+*.log
+captured_requests/
+*.pcap
+
+# Backend / verify snapshots (may contain your router ruleset)
+*.ruleset
+*.before
+*.after
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

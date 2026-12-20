@@ -1,0 +1,10 @@
+# mistnet runs on Linux (containers, routers, single-board computers), so keep
+# LF line endings regardless of the host that checks it out.
+*.py        text eol=lf
+*.sh        text eol=lf
+mistnet     text eol=lf
+*.toml      text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.md        text eol=lf
+Dockerfile  text eol=lf

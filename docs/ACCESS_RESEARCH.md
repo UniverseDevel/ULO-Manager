@@ -465,8 +465,30 @@ BluetoothGattServer: addService() - service: a3ceb858-9de1-11e7-abc4-cec278b6b50
 BluetoothGattServer: registerCallback() - UUID=f9aa1392-4af6-4b19-80d1-4920984ddd47
 ```
 
-Used for initial WiFi provisioning via the mobile app. Characteristics and write permissions
-are unknown — requires BLE enumeration with nRF Connect or `gatttool`.
+The Android app uses this service for initial WiFi setup. The
+[GATT map](../mistnet/ble/README.md#gatt-map) lists the full UUIDs and their roles.
+`gatt.py` reports properties advertised by the connected camera; the APK shows how the
+app uses them. Advertised properties alone do not establish which writes will succeed.
+
+| Characteristic (UUID prefix) | App behavior |
+|------------------------------|--------------|
+| `wifiList` (`69a13270`) | Collect distinct notification strings until a notification equals `**end**`. |
+| `ip` (`90b2d87e`) | Receive the camera's network address after WiFi setup. |
+| `internetStatus` (`838c482a`), `configurationStatus` (`d006b82c`) | Track connectivity and configuration separately from the IP address. |
+| `appVersion` (`01f2416e`) | Read the camera application version, not the full firmware release number. |
+
+The `BluetoothLeService` callback delivers the completed list to `onWifiListResponse`
+and disables notifications for that characteristic. `BluetoothFragment` also filters
+duplicates. Its `ssid=` and ` IP=` strings are parts of a log message, not evidence of
+a required scan-entry format.
+
+`BluetoothFragment` requests an ATT MTU of 64 on Android API 21 and later. This is a
+request, not a measured MTU or a guarantee that a particular value fits in one write.
+These observations come from the Android APK disassembly (`ble_dump.txt`, generated
+by `forensics/ble_apk_dump.py`), not a capture of a live BLE session.
+
+See [WiFi via BLE](API.md#wifi-via-ble) for tool usage and
+[first administrator](API.md#first-administrator) for the separate HTTP step.
 
 ### Applicable CVEs
 

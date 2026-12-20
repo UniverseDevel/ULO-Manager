@@ -57,6 +57,7 @@ application.
 | Method          | Path             | Purpose                                                                              |
 |-----------------|------------------|--------------------------------------------------------------------------------------|
 | POST            | `/api/v1/login`  | Log in                                                                               |
+| POST            | `/api/v1/admin`  | Create the first administrator during [initial setup](#first-administrator)            |
 | POST            | `/api/v1/logout` | Log out                                                                              |
 | GET             | `/api/v1/state`  | Battery, mains power, admin present, setup-mode flag. **No authentication required** |
 | GET, PUT, PATCH | `/api/v1/mode`   | Recording mode: `standard`, `spy`, `alert`                                           |
@@ -177,7 +178,7 @@ Files themselves are fetched from the plain path returned in the listings, for e
 
 ### 2.7 Present in the firmware, used by no known client
 
-`GET, POST /api/v1/behaviors` · `GET /api/v1/neighbors` · `POST /api/v1/admin` ·
+`GET, POST /api/v1/behaviors` · `GET /api/v1/neighbors` ·
 `GET, POST /api/v1/import`
 
 These answer to `OPTIONS` but appear in neither the camera's web application nor any documented
@@ -231,7 +232,12 @@ position — the orientation decides what the official app shows, not what the A
 
 ## 5. Initial setup and provisioning
 
-When unconfigured or after a factory reset, ULO enters AP mode:
+WiFi setup and account creation are separate. The mobile app uses Bluetooth Low Energy
+(BLE) for WiFi setup; the camera's web app creates the first administrator over HTTP.
+
+### WiFi via access point
+
+When the camera is in AP mode:
 
 | Property      | Value                                               |
 |---------------|-----------------------------------------------------|
@@ -248,6 +254,50 @@ When unconfigured or after a factory reset, ULO enters AP mode:
 4. Configure home WiFi SSID and password
 5. ULO reboots and joins your network — the setup page goes blank (normal)
 6. Find ULO's new IP on your router or via network scan
+
+### WiFi via BLE
+
+The [BLE tools](../mistnet/ble/README.md) require Python 3.11+ and `bleak` for Bluetooth
+operations. Run these examples from `mistnet/ble` on a Bluetooth-capable host:
+
+| Command | Effect |
+|---------|--------|
+| `python scan.py ulo` | List nearby matches. Identify the camera by its full advertised name, not its rotating BLE address. |
+| `python gatt.py ulo_XXXX --watch 60` | Read the GATT table and watch notifications for 60 seconds. |
+| `python provision.py --name ulo_XXXX` | Connect and preview the WiFi settings without writing them. |
+| `python provision.py --name ulo_XXXX --write` | Apply the WiFi settings and watch for an IP address and status notifications (45 seconds by default). |
+
+Replace `ulo_XXXX` with the observed name. Both connection tools stop on ambiguous matches.
+On Windows, discovery and connection must happen in the same session. The scripts handle this.
+Set `[wifi].ssid` and `[wifi].password` in the local, untracked `mistnet/config.toml`.
+Treat console output as sensitive: even a preview can show the SSID. See the
+[GATT notes](ACCESS_RESEARCH.md#bluetooth-gatt-service) for notification behavior.
+
+### First administrator
+
+After a factory reset, check `GET /api/v1/state`. `hasAdmin` indicates whether an account
+exists; `config` is a separate setup-mode flag. `provision.py --create-admin` proceeds
+only when `hasAdmin` is explicitly `false`. On an already connected camera this is HTTP
+only: no Bluetooth adapter, `bleak`, WiFi settings or `--write` needed.
+
+The script reads `[camera]` from `mistnet/config.toml`: `email` (falls back to `user`),
+`password`, optional `name` and `host`. The email is the login name. The target is
+`--host` first, then the IP reported during a combined BLE run, then `[camera].host`.
+Confirm the target before sending credentials; HTTP does not encrypt them.
+
+The firmware web app's `createAdmin` uses `POST /api/v1/admin`. See the
+[request format](../mistnet/ble/README.md#admin-account-bootstrap-after-a-factory-reset).
+The script checks for `hasAdmin: true` after HTTP 200 or 201. This confirms an admin
+exists, not that a login succeeded.
+
+| Response | Interpretation |
+|----------|----------------|
+| 415 | Use `Content-Type: application/json` without a charset parameter. |
+| 422 | Read the validation message. The camera explicitly reported a missing `pushSpy`; this status alone does not mean an account exists. |
+
+The script sends `pushSpy`, `pushAlert`, `emailSpy` and `emailAlert` as top-level
+booleans set to `false`, alongside `notifications`. These defaults match the firmware
+sample user; the BLE disassembly does not establish which fields the HTTP API requires.
 
 ### Factory reset
 

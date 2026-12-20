@@ -1,0 +1,126 @@
+# mistnet example configuration.
+#
+# Copy this file to  config.toml  (git-ignored) and fill in YOUR OWN values.
+# Nothing here is specific to any one network; the placeholders in CAPITALS are
+# the only things you must change. Credentials are NEVER put in this file - the
+# camera driver reads them from the environment or prompts for them at run time.
+
+[camera]
+# Your ULO's current LAN address (from your router's lease table).
+host = "CAMERA_IP"
+# Optional admin credentials for the FOTA operations (the version check and
+# download need an ADMIN account; plain 'state' needs none). If you set them
+# here, KEEP config.toml git-ignored (it is by default) and local only - this
+# is plaintext. Otherwise leave them out and supply them via the environment
+# (ULO_USER / ULO_PASSWORD) or the interactive prompt. Precedence:
+# CLI/env -> this file -> prompt.
+# user = "ADMIN_USER"
+# password = "ADMIN_PASSWORD"
+#
+# For `ble/provision.py --create-admin` (bootstrap the admin on a factory-reset
+# camera via POST /api/v1/admin): the LOGIN username IS the email. So set
+#   user     = "you@example.com"   # = the admin email / login name
+#   password = "..."               # admin password (>= 6 chars)
+# and optionally:
+# name  = "Admin"       # display name (defaults to "Admin")
+# email = ""            # overrides which value is used as the email; defaults to `user`
+
+[dead_cloud]
+# The vendor's decommissioned FOTA host that the camera still tries to reach.
+# This is a fixed, publicly documented property of the device, not a secret.
+host = "34.232.121.46"
+port = 80
+# The URL path prefix the camera uses for FOTA object lists.
+path_prefix = "/ulo/index.php/s3"
+
+[server]
+# Where the decoy server listens, inside its container.
+bind = "0.0.0.0"
+port = 8080
+# The URL base the camera uses to DOWNLOAD files (goes into the download links).
+#  * same-subnet: the decoy's own LAN address, e.g. http://10.0.0.5:8080
+#  * cross-subnet (camera on an isolated VLAN): the DEAD-CLOUD address, e.g.
+#    http://34.232.121.46 - so the file fetch also rides the redirect, since the
+#    camera usually cannot reach the decoy's real address directly.
+public_base = "http://DECOY_HOST:8080"
+# Directory of files to offer the camera (git-ignored; put your own images here).
+firmware_dir = "./firmware"
+# Request log (git-ignored). Every call the camera makes is recorded here.
+log_file = "./logs/mistnet.log"
+
+# --- What the decoy advertises in the version check (listAllObjects) ----------
+# Values are compared by the camera as numbers; a value greater than what the
+# camera currently runs triggers that component's update path. "99" forces it.
+[versions]
+stm = "99"
+apq = "99"
+apk = "99"
+
+# --- Per-component download lists --------------------------------------------
+# For each component the camera asks for, which list endpoint it uses and which
+# file in firmware_dir to serve. Set a component's `file` to "" to skip it.
+#
+# `fields` is the heart of the format experiment: the decoy always sets
+# data.url from public_base + file, then merges whatever you put in `fields`.
+# Start from the broad ("kitchen-sink") set below and remove entries to find the
+# minimal set your firmware actually requires. Unknown fields are harmless.
+
+[components.stm]
+list_endpoint = "listStmObjects"
+file = "ulo_stm.bin"
+[components.stm.fields]
+version = "99"
+size = 0            # 0 = let the server fill in the real file size
+md5 = ""            # "" = let the server compute it
+crc32 = ""          # "" = let the server compute it
+filename = "ulo_stm.bin"
+mandatory = true
+
+[components.apk]
+list_endpoint = "listApkObjects"
+file = "ulo_app.apk"
+[components.apk.fields]
+version = "99"
+size = 0
+md5 = ""
+filename = "ulo_app.apk"
+mandatory = true
+
+[components.apq]
+list_endpoint = "listApqObjects"
+file = "ulo_apq.bin"
+[components.apq.fields]
+version = "99"
+size = 0
+md5 = ""
+filename = "ulo_apq.bin"
+mandatory = true
+
+# --- Redirect (how the camera's dead-cloud traffic reaches the decoy) --------
+# Used by redirect/redirect.py. For 'print' these just fill in the rules; for
+# the automated arm/disarm/verify path, router access is passed on the command
+# line (--router-ssh / --router-key), never stored here.
+[redirect]
+# auto       - pick same-subnet vs cross-subnet by comparing the /24s
+# same-subnet- camera and decoy on one subnet (common): DNAT + hairpin SNAT
+# cross-subnet- camera on a separate subnet/VLAN: DNAT only
+mode = "auto"
+# IOT_INTERFACE: the router interface for the isolated IoT network.
+# Leave empty if unsure.
+in_interface = ""
+# Where the router sends the redirected traffic = the decoy's REAL reachable
+# address (host:port), i.e. the host running the container and its published
+# port. This is NOT the same as server.public_base in cross-subnet setups.
+decoy_target = "DECOY_HOST:8080"
+
+# --- WiFi provisioning over BLE (ble/provision.py) ---------------------------
+# Credentials pushed to the camera's GATT provisioning service to put it back on
+# WiFi, bypassing the app's admin-mode gate. Put the real values in config.toml
+# (git-ignored); they are never printed or logged. ssid + password are required;
+# the extras are only sent when provision.py is run with --extras.
+[wifi]
+ssid       = "YourNetwork"
+password   = "YOUR_WIFI_PASSWORD"
+# optional extras (format as the app sends them; sent only with --extras):
+timezone   = ""
+user_token = ""

@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""mistnet - unified entry point.
+
+A thin dispatcher to the sub-tools, so you can run everything as `mistnet <cmd>`:
+
+  mistnet serve    [...]   # run the decoy FOTA server          (server/fota_server.py)
+  mistnet redirect [...]   # arm/disarm/verify/print the redirect (redirect/redirect.py)
+  mistnet camera   [...]   # drive the camera's FOTA API         (camera/camera.py)
+  mistnet crc      [...]   # verify STM32 head-firmware CRC-32    (firmware_tools/stm32_crc.py)
+  mistnet patch    [...]   # patch an STM32 head image + CRC      (firmware_tools/stm32_patch.py)
+
+Each sub-command forwards its remaining arguments to the underlying tool, e.g.:
+
+  mistnet redirect arm --router-ssh root@192.0.2.1 --router-key ~/.ssh/id_ed25519
+  mistnet camera state
+"""
+
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SUBCOMMANDS = {
+    "serve": "server/fota_server.py",
+    "redirect": "redirect/redirect.py",
+    "camera": "camera/camera.py",
+    "crc": "firmware_tools/stm32_crc.py",
+    "patch": "firmware_tools/stm32_patch.py",
+}
+
+
+def usage(code: int = 0):
+    print(__doc__.strip())
+    print("\nsub-commands:", ", ".join(SUBCOMMANDS))
+    sys.exit(code)
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"):
+        usage(0)
+    cmd = sys.argv[1]
+    if cmd not in SUBCOMMANDS:
+        print(f"unknown sub-command: {cmd}\n", file=sys.stderr)
+        usage(2)
+    target = os.path.join(HERE, SUBCOMMANDS[cmd])
+    # Run as its own process so each tool gets the correct import path.
+    sys.exit(subprocess.call([sys.executable, target] + sys.argv[2:]))
+
+
+if __name__ == "__main__":
+    main()
